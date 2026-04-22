@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSheetData } from '../hooks/useSheetData';
-import { fetchLeaderboard, fetchMasterRoster, fetchOwnership, fetchDailyPoints } from '../lib/sheetsApi';
+import { fetchLeaderboard, fetchMasterRoster, fetchOwnership } from '../lib/sheetsApi';
 import { Navbar } from '../components/layout/Navbar';
 import { LeaderboardTable } from '../components/Leaderboard/LeaderboardTable';
 import { PlayerStatsModal } from '../components/PlayerStatsModal/PlayerStatsModal';
@@ -30,24 +30,10 @@ export default function LeaderboardPage() {
         loading: ownershipLoading,
     } = useSheetData('ownership', fetchOwnership);
 
-    // Fetch daily points once
-    const {
-        data: dailyPointsData,
-        loading: dailyPointsLoading,
-    } = useSheetData('dailyPoints', fetchDailyPoints);
-
     const leaderboardTeams = lbData?.teams;
     const caps = lbData?.caps;
 
-    // Helper: Parse DD-MM-YYYY to timestamp
-    const parseDateStr = (str) => {
-        if (!str) return null;
-        const parts = str.split('-');
-        if (parts.length !== 3) return null;
-        return new Date(parts[2], parts[1] - 1, parts[0]).getTime();
-    };
-
-    // Derive players for selected team using Ownership sheet mapping and Daily Points
+    // Derive players for selected team using Ownership sheet mapping
     const teamPlayers = useMemo(() => {
         if (!selectedTeam || !masterRoster || !ownershipData) return null;
 
@@ -63,49 +49,20 @@ export default function LeaderboardPage() {
             identifiers.includes(o.team.toLowerCase())
         );
 
-        // Join with master roster and calculate daily points
+        // Join with master roster
         return teamOwnerships.map(op => {
             const opNameLower = op.playerName.toLowerCase();
             const masterPlayer = masterRoster.find(mp => mp.playerName.toLowerCase() === opNameLower) || {};
-
-            let calculatedPoints = 0;
-            let usedDailyPoints = false;
-
-            if (dailyPointsData) {
-                const dailyRow = dailyPointsData.find(d =>
-                    (d['Player'] && d['Player'].toLowerCase() === opNameLower) ||
-                    (d['Norm Name'] && d['Norm Name'].toLowerCase() === opNameLower)
-                );
-
-                if (dailyRow) {
-                    usedDailyPoints = true;
-                    // Start and End bounds
-                    const startTs = op.startDate ? parseDateStr(op.startDate) : 0;
-                    const endTs = op.endDate ? parseDateStr(op.endDate) : Infinity;
-
-                    // Regex to check if column key is DD-MM-YYYY
-                    const dateRegex = /^\d{2}-\d{2}-\d{4}$/;
-                    Object.keys(dailyRow).forEach(key => {
-                        const cellVal = String(key).trim();
-                        if (dateRegex.test(cellVal)) {
-                            const keyTs = parseDateStr(cellVal);
-                            if (keyTs !== null && keyTs >= startTs && keyTs <= endTs) {
-                                calculatedPoints += (parseFloat(dailyRow[key]) || 0);
-                            }
-                        }
-                    });
-                }
-            }
 
             return {
                 ...masterPlayer,
                 playerName: op.playerName || masterPlayer.playerName, // strict original name
                 startDate: op.startDate,
                 endDate: op.endDate,
-                totalPoints: usedDailyPoints ? calculatedPoints : (masterPlayer.totalPoints || 0)
+                totalPoints: masterPlayer.totalPoints || 0
             };
         });
-    }, [selectedTeam, masterRoster, ownershipData, dailyPointsData]);
+    }, [selectedTeam, masterRoster, ownershipData]);
 
     const handleRefresh = () => { lbRefetch(); };
     const isRefreshing = lbLoading;
@@ -196,7 +153,7 @@ export default function LeaderboardPage() {
                 <PlayerStatsModal
                     team={selectedTeam}
                     players={teamPlayers}
-                    loadingPlayers={masterLoading || ownershipLoading || dailyPointsLoading}
+                    loadingPlayers={masterLoading || ownershipLoading}
                     onClose={() => setSelectedTeam(null)}
                 />
             )}

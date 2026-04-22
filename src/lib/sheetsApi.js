@@ -21,7 +21,6 @@ const SHEET_ID      = import.meta.env.VITE_SHEET_ID;
 const LB_GID        = import.meta.env.VITE_LEADERBOARD_GID ?? '0';
 const MASTER_GID    = import.meta.env.VITE_MASTER_GID;
 const OWNERSHIP_GID = import.meta.env.VITE_OWNERSHIP_GID;
-const DAILY_POINT_GID = import.meta.env.VITE_DAILY_POINT_GID;
 
 /** Build the "published to web" CSV URL for a given tab GID */
 function csvUrl(gid) {
@@ -192,13 +191,4 @@ export async function fetchOwnership() {
       endDate:      (row['End Date'] || '').trim(),
     }))
     .filter((p) => p.playerName && p.team);
-}
-
-/**
- * fetchDailyPoints()
- * Returns all rows from the Daily Points tab.
- */
-export async function fetchDailyPoints() {
-  if (!DAILY_POINT_GID) return null;
-  return await fetchCsv(csvUrl(DAILY_POINT_GID));
 }
